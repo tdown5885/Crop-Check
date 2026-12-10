@@ -23,7 +23,21 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build mod
+        id: build
+        continue-on-error: true
         run: ./gradlew build
+
+      - name: Print exact 26.3 API signatures
+        if: always()
+        run: |
+          MC_JAR=$(find ~/.gradle/caches -name "*minecraft*26.3*.jar" | head -n 1)
+          FAPI_JAR=$(find ~/.gradle/caches -name "*fabric-rendering-v1*.jar" | head -n 1)
+          echo "=== LevelRenderEvents & LevelRenderContext ==="
+          javap -cp "$FAPI_JAR" net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+          echo "=== InputConstants & MultiBufferSource & GameRenderer ==="
+          javap -cp "$MC_JAR" 'com.mojang.blaze3d.platform.InputConstants$Type' net.minecraft.client.renderer.GameRenderer
+          find ~/.gradle/caches -name "*minecraft*26.3*.jar" -exec unzip -l {} \; | grep "MultiBufferSource"
+          exit 1
 
       - name: Upload compiled JAR
         uses: actions/upload-artifact@v4
