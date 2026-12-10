@@ -68,3 +68,20 @@ publishing {
 		// retrieving dependencies.
 	}
 }
+repositories {
+		// Add repositories to publish to here.
+		// Notice: This block does NOT have the same function as the block in the top level.
+		// The repositories here will be used for publishing your artifact, not for
+		// retrieving dependencies.
+	}
+}
+
+tasks.named("compileJava") {
+	doFirst {
+		configurations.compileClasspath.each { f ->
+			if (f.name.contains("fabric-rendering-v1") || f.name.contains("minecraft")) {
+				println "JAR_PATH=" + f.absolutePath
+			}
+		}
+	}
+}
