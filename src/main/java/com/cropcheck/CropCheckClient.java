@@ -4,18 +4,19 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CocoaBlock;
 import net.minecraft.world.level.block.CropBlock;
@@ -25,7 +26,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
+import org.joml.Matrix4f;
 
 import java.util.Collections;
 
@@ -34,47 +35,50 @@ public class CropCheckClient implements ClientModInitializer {
     private static final int HORIZONTAL_RADIUS = 16;
     private static final int VERTICAL_RADIUS = 6;
     private static final String CHECKMARK = "✔";
-    private static final int CHECKMARK_COLOR = 0xFF55FF55; // Opaque bright green (ARGB)
+    private static final int CHECKMARK_COLOR = 0xFF55FF55;
 
     private static boolean enabled = true;
     private static KeyMapping toggleKey;
 
     @Override
     public void onInitializeClient() {
-        toggleKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        KeyMapping.Category category = KeyMapping.Category.register(
+                Identifier.fromNamespaceAndPath("cropcheck", "general")
+        );
+
+        toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.cropcheck.toggle",
                 InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_H,
-                "category.cropcheck"
+                InputConstants.KEY_H,
+                category
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (toggleKey.consumeClick()) {
                 enabled = !enabled;
                 if (client.player != null) {
-                    client.player.displayClientMessage(
-                            Component.literal("Crop Checkmarks: " + (enabled ? "ON" : "OFF")),
-                            true
+                    client.player.sendOverlayMessage(
+                            Component.literal("Crop Checkmarks: " + (enabled ? "ON" : "OFF"))
                     );
                 }
             }
         });
 
-        WorldRenderEvents.AFTER_TRANSLUCENT.register(this::renderCheckmarks);
+        LevelRenderEvents.AFTER_TRANSLUCENT.register(this::renderCheckmarks);
     }
 
-    private void renderCheckmarks(WorldRenderContext context) {
+    private void renderCheckmarks(LevelRenderContext context) {
         if (!enabled) return;
 
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || client.player == null) return;
 
-        PoseStack poseStack = context.matrixStack();
-        MultiBufferSource consumers = context.consumers();
+        PoseStack poseStack = context.poseStack();
+        MultiBufferSource consumers = context.bufferSource();
         if (poseStack == null || consumers == null) return;
 
-        Camera camera = context.camera();
-        Vec3 camPos = camera.getPosition();
+        Camera camera = client.gameRenderer.getMainCamera();
+        Vec3 camPos = camera.position();
         Font font = client.font;
         BlockPos playerPos = client.player.blockPosition();
 
@@ -91,7 +95,7 @@ public class CropCheckClient implements ClientModInitializer {
 
             poseStack.pushPose();
             poseStack.translate(x, y, z);
-            poseStack.mulPose(camera.rotation());
+            poseStack.mulPose(new Matrix4f().rotation(camera.rotation()));
             poseStack.scale(0.035f, -0.035f, 0.035f);
 
             float offsetX = -font.width(CHECKMARK) / 2.0f;
@@ -105,7 +109,7 @@ public class CropCheckClient implements ClientModInitializer {
                     consumers,
                     Font.DisplayMode.NORMAL,
                     0,
-                    LightTexture.FULL_BRIGHT
+                    LightCoordsUtil.FULL_BRIGHT
             );
 
             poseStack.popPose();
@@ -115,12 +119,9 @@ public class CropCheckClient implements ClientModInitializer {
     private boolean isFullyGrownCrop(BlockState state) {
         Block block = state.getBlock();
 
-        // Covers vanilla wheat/carrots/potatoes/beetroot AND Croptopia ground crops
         if (block instanceof CropBlock crop) {
             return crop.isMaxAge(state);
         }
-
-        // Non-CropBlock vanilla crops
         if (block instanceof NetherWartBlock) {
             return state.getValue(NetherWartBlock.AGE) >= 3;
         }
@@ -131,7 +132,6 @@ public class CropCheckClient implements ClientModInitializer {
             return state.getValue(SweetBerryBushBlock.AGE) >= 3;
         }
 
-        // Fallback for Croptopia tree/bush crops that use an "age" IntegerProperty
         String namespace = BuiltInRegistries.BLOCK.getKey(block).getNamespace();
         if ("croptopia".equals(namespace)) {
             for (Property<?> property : state.getProperties()) {
