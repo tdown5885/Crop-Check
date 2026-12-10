@@ -1,31 +1,19 @@
 {
-	"schemaVersion": 1,
-	"id": "crop-check",
-	"version": "${version}",
-	"name": "Crop Check",
-	"description": "This is an example description! Tell everyone what your mod is about!",
-	"authors": [
-		"Me!"
-	],
-	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
-	},
-	"license": "CC0-1.0",
-	"icon": "assets/crop-check/icon.png",
-	"environment": "*",
-	"entrypoints": {
-		"main": [
-			"com.cropcheck.CropCheck"
-		]
-	},
-	"mixins": [
-		"crop-check.mixins.json"
-	],
-	"depends": {
-		"fabricloader": ">=0.20.1",
-		"minecraft": "~26.3",
-		"java": ">=25",
-		"fabric-api": "*"
-	}
+  "schemaVersion": 1,
+  "id": "cropcheck",
+  "version": "${version}",
+  "name": "Crop Checkmarks",
+  "description": "Displays a toggleable checkmark above fully grown vanilla and Croptopia crops.",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.cropcheck.CropCheckClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
 }
