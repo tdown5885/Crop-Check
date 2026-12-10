@@ -27,16 +27,11 @@ jobs:
         continue-on-error: true
         run: ./gradlew build
 
-      - name: Print exact 26.3 API signatures
-        if: always()
+      - name: Inspect 26.3 signatures
+        if: steps.build.outcome == 'failure'
         run: |
-          MC_JAR=$(find ~/.gradle/caches -name "*minecraft*26.3*.jar" | head -n 1)
-          FAPI_JAR=$(find ~/.gradle/caches -name "*fabric-rendering-v1*.jar" | head -n 1)
-          echo "=== LevelRenderEvents & LevelRenderContext ==="
-          javap -cp "$FAPI_JAR" net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
-          echo "=== InputConstants & MultiBufferSource & GameRenderer ==="
-          javap -cp "$MC_JAR" 'com.mojang.blaze3d.platform.InputConstants$Type' net.minecraft.client.renderer.GameRenderer
-          find ~/.gradle/caches -name "*minecraft*26.3*.jar" -exec unzip -l {} \; | grep "MultiBufferSource"
+          find ~/.gradle/caches -name "*fabric-rendering-v1*.jar" -exec javap -cp {} net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext \;
+          find ~/.gradle/caches -name "*minecraft*26.3*.jar" -exec unzip -l {} \; | grep -E "MultiBufferSource|KeyMapping"
           exit 1
 
       - name: Upload compiled JAR
