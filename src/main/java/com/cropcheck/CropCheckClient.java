@@ -11,7 +11,6 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -48,7 +47,6 @@ public class CropCheckClient implements ClientModInitializer {
 
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.cropcheck.toggle",
-                InputConstants.Type.KEYSYM,
                 InputConstants.KEY_H,
                 category
         ));
@@ -64,7 +62,7 @@ public class CropCheckClient implements ClientModInitializer {
             }
         });
 
-        LevelRenderEvents.AFTER_TRANSLUCENT.register(this::renderCheckmarks);
+        LevelRenderEvents.END_MAIN.register(this::renderCheckmarks);
     }
 
     private void renderCheckmarks(LevelRenderContext context) {
@@ -74,10 +72,12 @@ public class CropCheckClient implements ClientModInitializer {
         if (client.level == null || client.player == null) return;
 
         PoseStack poseStack = context.poseStack();
-        MultiBufferSource consumers = context.bufferSource();
-        if (poseStack == null || consumers == null) return;
+        if (poseStack == null) return;
 
-        Camera camera = client.gameRenderer.getMainCamera();
+        var consumers = client.renderBuffers().bufferSource();
+        Camera camera = client.getEntityRenderDispatcher().camera;
+        if (camera == null) return;
+
         Vec3 camPos = camera.position();
         Font font = client.font;
         BlockPos playerPos = client.player.blockPosition();
@@ -114,6 +114,8 @@ public class CropCheckClient implements ClientModInitializer {
 
             poseStack.popPose();
         }
+
+        consumers.endBatch();
     }
 
     private boolean isFullyGrownCrop(BlockState state) {
